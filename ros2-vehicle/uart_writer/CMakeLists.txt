@@ -8,6 +8,7 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(car_msgs REQUIRED)
 
 add_executable(uart_writer_node
@@ -22,6 +23,7 @@ target_include_directories(uart_writer_node PUBLIC
 ament_target_dependencies(uart_writer_node
   rclcpp
   std_msgs
+  std_srvs
   car_msgs
 )
 

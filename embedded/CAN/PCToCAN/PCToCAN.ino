@@ -140,7 +140,12 @@ void loop() {
             } else {
                 releaseVesc();
             }
-        } 
+        } else if (input.startsWith("DirZero")) {
+            unsigned char zeroBuf[1] = { 1 };
+            byte flag = can.can_send(dir_zero_msg_instance.CAN_ID, 0, dir_zero_msg_instance.dlc, zeroBuf);
+            Serial.print("Steering zero sent, flag: ");
+            Serial.println(flag);
+        }
         // else: Unknown command, ignore safely
     }
 

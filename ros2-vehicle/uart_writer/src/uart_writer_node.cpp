@@ -124,6 +124,13 @@ UartWriterNode::UartWriterNode()
         mpc_movement_topic, 1,
         std::bind(&UartWriterNode::mpc_callback, this, std::placeholders::_1));
 
+    const std::string set_dir_zero_service =
+        this->declare_parameter<std::string>("set_dir_zero_service", "/set_dir_zero");
+    set_dir_zero_srv_ = this->create_service<std_srvs::srv::Trigger>(
+        set_dir_zero_service,
+        std::bind(&UartWriterNode::set_dir_zero_callback, this,
+                  std::placeholders::_1, std::placeholders::_2));
+
     RCLCPP_INFO(this->get_logger(), "UART Writer Node initialized successfully.");
 }
 
@@ -185,6 +192,23 @@ void UartWriterNode::mpc_callback(const car_msgs::msg::ImSpeed::SharedPtr msg) {
     const int rpm = std::max(0, static_cast<int>(msg->move));
     const int move = std::min(kJoystickMaxMove, rpm * kJoystickMaxMove / mpc_max_rpm_);
     write_serial("R2: " + std::to_string(move));
+}
+
+void UartWriterNode::set_dir_zero_callback(
+    const std::shared_ptr<std_srvs::srv::Trigger::Request> request,
+    std::shared_ptr<std_srvs::srv::Trigger::Response> response)
+{
+    (void)request;
+    if (uart_fd_ < 0) {
+        response->success = false;
+        response->message = "UART device is not open";
+        return;
+    }
+
+    write_serial("DirZero");
+    RCLCPP_INFO(this->get_logger(), "Sent DirZero command to calibrate steering zero");
+    response->success = true;
+    response->message = "Sent DirZero command to PCToCAN";
 }
 
 void UartWriterNode::write_serial(const std::string& message) {

@@ -5,8 +5,10 @@
 
 #include <car_msgs/msg/im_speed.hpp>
 #include <std_msgs/msg/bool.hpp>
+#include <std_srvs/srv/trigger.hpp>
 
 #include <chrono>
+#include <memory>
 #include <string>
 
 namespace uart_writer {
@@ -21,6 +23,9 @@ private:
     void deadman_callback(const std_msgs::msg::Bool::SharedPtr msg);
     void joy_callback(const car_msgs::msg::ImSpeed::SharedPtr msg);
     void mpc_callback(const car_msgs::msg::ImSpeed::SharedPtr msg);
+    void set_dir_zero_callback(
+        const std::shared_ptr<std_srvs::srv::Trigger::Request> request,
+        std::shared_ptr<std_srvs::srv::Trigger::Response> response);
     void write_serial(const std::string& message);
 
     int uart_fd_{-1};
@@ -36,6 +41,7 @@ private:
     rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr deadman_sub_;
     rclcpp::Subscription<car_msgs::msg::ImSpeed>::SharedPtr movement_sub_;
     rclcpp::Subscription<car_msgs::msg::ImSpeed>::SharedPtr mpc_sub_;
+    rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr set_dir_zero_srv_;
 };
 
 } // namespace uart_writer

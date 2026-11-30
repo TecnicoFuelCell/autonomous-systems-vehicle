@@ -412,6 +412,18 @@ static dir_msg dir_msg_instance = {
     },
 };
 
+// dir_mod Module - Zero calibration reset
+typedef struct dir_zero_msg {
+    uint8_t CAN_ID; // 11-bit CAN ID for this message
+    uint8_t dlc;
+} dir_zero_msg;
+
+
+static dir_zero_msg dir_zero_msg_instance = {
+    .CAN_ID = 101,
+    .dlc = 1,
+};
+
 // imu_mod Module
 typedef struct imu_acc_message {
     uint8_t CAN_ID; // 11-bit CAN ID for this message

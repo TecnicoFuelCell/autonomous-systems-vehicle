@@ -85,6 +85,12 @@ int CANAngle() {
       Serial.print("[CAN] ");
       Serial.println(steeringAngle);
       return steeringAngle;
+    } else if (rxId == dir_zero_msg_instance.CAN_ID) {
+      // Redefine current physical position as the 0-degree reference.
+      CurrentStep = 0;
+      Serial.println("[CAN] Steering zero calibrated");
+      sendCanCurrentAngle();
+      return 0;
     }
   }
   return CurrentAngle;
