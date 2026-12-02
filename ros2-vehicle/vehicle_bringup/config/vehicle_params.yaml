@@ -34,7 +34,10 @@
     mpc_movement_topic: "/mpc"  # MPC_Node (autonomous-systems-core) -> uart_writer
 
     # Shared files and devices
-    camera_device_path: "/dev/v4l/by-id/usb-Elgato_Elgato_Facecam_MK.2_A6HTB52822IIIY-video-index0"
+    # webcam_publisher, calibrate_intrinsics: first existing path is used (by-id name differs on a USB 2.0 port)
+    camera_device_path:
+      - "/dev/v4l/by-id/usb-Elgato_Elgato_Facecam_MK.2_A6HTB52822IIIY-video-index0"
+      - "/dev/v4l/by-id/usb-Elgato_Elgato_Facecam_MK.2__USB2__A6HTB52822IIIY-video-index0"
 
     gps_device_path: "/dev/ttyUSB1"
     camera_intrinsics_path: "calibration/camera_intrinsics.json"  # calibrate_intrinsics -> webcam_publisher, calibrate_extrinsics

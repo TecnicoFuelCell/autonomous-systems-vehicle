@@ -15,6 +15,7 @@ import numpy as np
 
 import rclpy
 from cv_bridge import CvBridge
+from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.executors import ExternalShutdownException
 from rclpy.logging import LoggingSeverity
 from rclpy.node import Node
@@ -28,6 +29,7 @@ from sensor_msgs.msg import Image
 # camera_intrinsics_path in the shared section of vehicle_params.yaml).
 _DEFAULT_INTRINSICS_PATH = 'calibration/camera_intrinsics.json'
 from vehicle_calibration.device_id import probe_v4l2_device_id
+from webcam_pub.camera_device import as_path_list, find_existing_path
 
 try:
     from rosbag2_py import ConverterOptions, SequentialReader, StorageOptions
@@ -230,14 +232,16 @@ class TopicCalibrator(Node):
         self.declare_parameter('frame_skip', 20)
         self.declare_parameter('zed_right_half', False)
         self.declare_parameter('camera_intrinsics_path', _DEFAULT_INTRINSICS_PATH)
-        self.declare_parameter('camera_device_path', '/dev/video0')
+        self.declare_parameter(
+            'camera_device_path', ['/dev/video0'], ParameterDescriptor(dynamic_typing=True))
         self.declare_parameter('device_id', '')
         self.declare_parameter('show_preview', False)
         self.declare_parameter('max_samples', 30)
         self.declare_parameter('min_corner_shift_px', 20.0)
 
         self.image_topic = self.get_parameter('camera_image_topic').value
-        self.device_path = str(self.get_parameter('camera_device_path').value)
+        device_paths = as_path_list(self.get_parameter('camera_device_path').value)
+        self.device_path = find_existing_path(device_paths) or device_paths[0]
         configured_device_id = str(self.get_parameter('device_id').value).strip()
         self.device_id = configured_device_id or probe_v4l2_device_id(self.device_path)
         self.frame_skip = int(self.get_parameter('frame_skip').value)

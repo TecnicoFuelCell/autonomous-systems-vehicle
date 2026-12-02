@@ -4,6 +4,7 @@ import errno
 import os
 
 import rclpy
+from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.executors import ExternalShutdownException
 from rclpy.lifecycle import LifecycleNode, LifecycleState, TransitionCallbackReturn
 from rclpy.logging import LoggingSeverity
@@ -15,6 +16,7 @@ from cv_bridge import CvBridge
 import cv2
 
 from webcam_pub.camera_calibration import load_camera_extrinsics, load_camera_info
+from webcam_pub.camera_device import as_path_list, find_existing_path
 from webcam_pub.camera_exposure import (
     ExposureControlError,
     apply_exposure_settings,
@@ -131,7 +133,7 @@ class WebcamPublisher(LifecycleNode):
     # Configuration steps
 
     def load_parameters(self):
-        self.device_path = self.get_parameter('camera_device_path').value
+        self.device_paths = as_path_list(self.get_parameter('camera_device_path').value)
         self.publish_rate = self.get_parameter('publish_rate').value
         self.topic_name = self.get_parameter('camera_image_topic').value
         self.frame_width = self.get_parameter('frame_width').value
@@ -145,6 +147,10 @@ class WebcamPublisher(LifecycleNode):
     def open_camera(self):
         if len(self.pixel_format) != 4:
             raise RuntimeError(f'pixel_format must be a 4-character code, got {self.pixel_format!r}')
+
+        self.device_path = find_existing_path(self.device_paths)
+        if self.device_path is None:
+            raise RuntimeError(f'Camera device not found; tried: {", ".join(self.device_paths)}')
 
         # Force the V4L2 backend on Jetson to avoid OpenCV/GStreamer auto-selection.
         self.cap = cv2.VideoCapture(self.device_path, cv2.CAP_V4L2)
@@ -429,7 +435,8 @@ class WebcamPublisher(LifecycleNode):
             parameters=[
                 # Declare parameters
                 ('log_level', 'info'),
-                ('camera_device_path', '/dev/video0'),
+                # One path or a list of alternatives; the first existing one is opened.
+                ('camera_device_path', ['/dev/video0'], ParameterDescriptor(dynamic_typing=True)),
                 ('publish_rate', 60.0),
                 ('camera_image_topic', '/zed/left_camera/image_raw'),
                 ('frame_width', 1280),
