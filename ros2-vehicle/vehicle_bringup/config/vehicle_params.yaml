@@ -34,7 +34,9 @@
     mpc_movement_topic: "/mpc"  # MPC_Node (autonomous-systems-core) -> uart_writer
 
     # Shared files and devices
-    camera_device_path: "/dev/v4l/by-id/usb-Elgato_Elgato_Facecam_MK.2_A6HTB52822IIIY-video-index0"
+    camera_device_path:
+      - "/dev/v4l/by-id/usb-Elgato_Elgato_Facecam_MK.2_A6HTB52822IIIY-video-index0"
+      - "/dev/v4l/by-id/usb-Elgato_Elgato_Facecam_MK.2__USB2__A6HTB52822IIIY-video-index0"
 
     gps_device_path: "/dev/ttyUSB1"
     camera_intrinsics_path: "calibration/camera_intrinsics.json"  # calibrate_intrinsics -> webcam_publisher, calibrate_extrinsics
@@ -93,7 +95,6 @@ gps_node:
 uart_reader:
   ros__parameters:
     serial_port: "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_54:32:04:86:E7:30-if00" # CANToPC (sensor UART read)
-
 
 uart_writer:
   ros__parameters:
