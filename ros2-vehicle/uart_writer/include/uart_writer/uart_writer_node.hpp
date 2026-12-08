@@ -29,6 +29,7 @@ private:
     int mpc_max_rpm_{338};
     double mpc_timeout_{0.5};
     double joystick_override_hold_{1.0};
+    bool mpc_steering_only_{false};
 
     std::chrono::steady_clock::time_point last_mpc_time_;
     std::chrono::steady_clock::time_point last_joystick_active_time_;

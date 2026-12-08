@@ -106,6 +106,11 @@ UartWriterNode::UartWriterNode()
     }
     mpc_timeout_ = this->declare_parameter<double>("mpc_timeout", 0.5);
     joystick_override_hold_ = this->declare_parameter<double>("joystick_override_hold", 1.0);
+    mpc_steering_only_ = this->declare_parameter<bool>("mpc_steering_only", false);
+    if (mpc_steering_only_) {
+        RCLCPP_WARN(this->get_logger(),
+                    "mpc_steering_only: MPC commands only steer; throttle and brake stay with the pedal or joystick");
+    }
 
     // Start both sources stale, so neither is in control until it publishes.
     last_mpc_time_ = std::chrono::steady_clock::now() - std::chrono::seconds(10);
@@ -177,6 +182,9 @@ void UartWriterNode::mpc_callback(const car_msgs::msg::ImSpeed::SharedPtr msg) {
     // analog is already in steering actuator units, so the joystick deadzone does
     // not apply. PCToCAN clamps it to +/-250.
     write_serial("Dir: " + std::to_string(msg->analog));
+    if (mpc_steering_only_) {
+        return;
+    }
 
     // move is a forward motor RPM target (the MPC never reverses or brakes), but
     // PCToCAN reads R2 as a drive current on the joystick scale. Map

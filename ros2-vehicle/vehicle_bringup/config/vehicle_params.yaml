@@ -102,3 +102,4 @@ uart_writer:
     mpc_max_rpm: 338            # MPC RPM mapped to full joystick throttle (R2: 50); 338 is about 1 m/s
     mpc_timeout: 0.5            # seconds without /mpc before idle joystick commands are written again
     joystick_override_hold: 1.0 # seconds the joystick keeps control after its last input
+    mpc_steering_only: false    # true: /mpc only steers (no R2/L2 written), throttle and brake stay with the pedal
