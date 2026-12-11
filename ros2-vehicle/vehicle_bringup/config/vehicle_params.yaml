@@ -39,7 +39,7 @@
       - "/dev/v4l/by-id/usb-Elgato_Elgato_Facecam_MK.2_A6HTB52822IIIY-video-index0"
       - "/dev/v4l/by-id/usb-Elgato_Elgato_Facecam_MK.2__USB2__A6HTB52822IIIY-video-index0"
 
-    gps_device_path: "/dev/ttyUSB1"
+    gps_device_path: "/dev/serial/by-id/usb-SimTech__Incorporated_SimTech__Incorporated_0123456789ABCDEF-if01-port0"
     camera_intrinsics_path: "calibration/camera_intrinsics.json"  # calibrate_intrinsics -> webcam_publisher, calibrate_extrinsics
     camera_extrinsics_path: "calibration/camera_extrinsics.json"  # calibrate_extrinsics -> webcam_publisher
     magnetometer_coefficients_path: "calibration/magnetometer_coefficients.json"  # calibrate_magnetometer -> mag_node
