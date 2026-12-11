@@ -18,6 +18,7 @@
     imu_topic: "/imu_data"           # imu_node
     mag_topic: "/mag_data"           # mag_node
     gps_fix_topic: "/gps/fix"        # gps_node
+    gps_velocity_topic: "/gps/vel"   # gps_node
     gps_pose_topic: "/gps_pose"      # gps_node
     deadman_topic: "/deadman/alive"  # deadman_node
 
@@ -90,6 +91,8 @@ gps_node:
     origin_longitude: -9.300988216666667
     origin_altitude: 0.0
     synthetic_mode: false
+    pqxfi_sigmas: 1.0           # standard deviations one PQXFI uncertainty stands for (1.0 = 1-sigma); to confirm with driving data
+    default_velocity_sigma: 0.2 # m/s, velocity uncertainty when the epoch has no PQXFI
 
 # Utility nodes parameters
 uart_reader:

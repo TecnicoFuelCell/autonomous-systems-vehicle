@@ -34,6 +34,10 @@ Do not implement core logic, simulation drivers, or the shared message package i
 
 The `core/` directory is a **git submodule** pointing at autonomous-systems-core. It is included so this workspace can build against shared types (e.g. `car_msgs`) and align with the stack. Treat it as **read-only context** for vehicle work: do not refactor SLAM, YOLO, MPC, or bringup inside `core/` when the task is vehicle setup. Advise the user to clone or work in **autonomous-systems-core** and commit there.
 
+### Reference consumer: the rebuilt core pipeline
+
+The core stack is being rewritten. The future pipeline lives on branch **`feat/pipeline-rebuild`** of autonomous-systems-core, and its design is in that branch's **`docs/perception-architecture.md`** (stateless perception nodes, a custom ego state EKF in `state_estimation/ego_state`, and a fusion core). When deciding what a vehicle node should publish (topics, fields, covariances, stamps, frames), use that document and branch as the reference for how the data will be consumed. Do not design for, or check compatibility with, the current core code on `main` or in the `core/` submodule (`graph_slam_cpp`, the removed `odom` package, the `utils` benching and calibration tools): it is being replaced. The `core/` submodule is still needed to build against `car_msgs`.
+
 `car_msgs` comes from **autonomous-systems-io**, which core contains as its own submodule at `core/io/` (the messages are in `core/io/ros2-io/car_msgs/`). The vehicle uses the io version that core pins. Clone with `git clone --recurse-submodules`, or run `git submodule update --init --recursive` after a pull. Do not add autonomous-systems-io a second time at the root of this repo: colcon would find `car_msgs` twice and stop with "Duplicate package names not supported".
 
 ## Hardware and data path (high level)
@@ -74,6 +78,7 @@ Top-level directories (vehicle-owned work; excluding git metadata):
 | Runtime parameters | `ros2-vehicle/vehicle_bringup/config/` | **`vehicle_params.yaml`** — vehicle I/O node params (installed with `vehicle_bringup`). Its `/**` section defines every topic name and shared file/device path once (see **ROS 2 parameters** for the naming convention); nodes read them under those exact names, and they must not be repeated elsewhere. Core stack uses **`core_params.yaml`** in **autonomous-systems-core** `ros2-core/src/core_bringup/config/` |
 | Calibration parameters | `ros2-vehicle/vehicle_calibration/config/` | **`calibration_params.yaml`** — calibration-only settings (chessboard, fitting, plots). Calibration launches load it together with `vehicle_params.yaml` |
 | Calibration outputs | `calibration/` | **Gitignored** JSON (and legacy NPZ/YAML) written by calibrators; directory may not exist until the first run on the car. Odom model JSON from **autonomous-systems-core** `calibrate_odom_model` uses the same default folder when run from the vehicle workspace |
+| Docs | `docs/` | Reference notes on vehicle hardware and drivers for humans and agents (e.g. `gps.md`: GPS receiver, `gps_pub` topics, how the core should use them) |
 | Core submodule | `core/` | Read-only **autonomous-systems-core** checkout (full stack tree for local builds, with `car_msgs` in its `io/` submodule); do not commit vehicle changes here |
 | CI | `.github/workflows/` | GitHub Actions (colcon build of `ros2-vehicle/` and `core/io/ros2-io/car_msgs` on Jazzy, submodules checked out recursively) |
 
@@ -166,6 +171,7 @@ Exception: a small vehicle-only adapter (e.g. subscribing to an existing io topi
 ## Human-oriented docs
 
 - **README.md** — short introduction, stack diagram, and structure for visitors.
+- **docs/** — detailed reference per subsystem (e.g. `docs/gps.md`); read it before changing that subsystem and update it in the same change.
 - **Firmware** — `embedded/src/canIds.h` and sketches are the source of truth for on-bus message layout; agents should read them rather than duplicating full tables in docs.
 
 ## Maintaining this file

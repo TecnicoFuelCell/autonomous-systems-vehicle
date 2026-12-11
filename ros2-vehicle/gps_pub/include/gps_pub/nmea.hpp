@@ -4,8 +4,9 @@
 // standalone. All functions are inline because the file is header-only.
 //
 // Semantics preserved from the original single-file gps_node:
-//   - malformed numeric fields drop the sentence (parseRMC) or return a
-//     fresh Gga{have=false} (parseGGA);
+//   - malformed numeric fields drop the sentence (parseRMC, parsePQXFI) or
+//     return a fresh Gga{have=false} (parseGGA); empty optional fields
+//     (time, speed, course, uncertainties) become NaN;
 //   - the ENU frame is the standard local ENU of the ROS1-style
 //     geodetic -> ECEF -> ENU chain used by /gps_pose;
 //   - a missing NMEA checksum is accepted, a wrong one is rejected.
@@ -14,7 +15,7 @@
 
 #include <cmath>
 #include <cstddef>
-#include <sstream>
+#include <exception>
 #include <string>
 #include <vector>
 
@@ -30,11 +31,16 @@ inline std::string trim(const std::string &s) {
   return s.substr(b, e - b + 1);
 }
 
+// Keeps a trailing empty field ("a,b," -> "a", "b", ""), unlike std::getline.
 inline std::vector<std::string> split(const std::string &s, char delim = ',') {
   std::vector<std::string> out;
-  std::string tok;
-  std::istringstream ss(s);
-  while (std::getline(ss, tok, delim)) out.push_back(tok);
+  std::size_t start = 0;
+  while (true) {
+    const std::size_t end = s.find(delim, start);
+    out.push_back(s.substr(start, end - start));
+    if (end == std::string::npos) break;
+    start = end + 1;
+  }
   return out;
 }
 
@@ -56,6 +62,40 @@ inline bool ddmm_to_deg(const std::string &ddmm, char hemi, double &out_deg) {
   }
 }
 
+// "hhmmss.ss" -> seconds since midnight (UTC). Leaves out_s untouched on failure.
+inline bool parse_utc_seconds(const std::string &hhmmss, double &out_s) {
+  if (hhmmss.size() < 6) return false;
+  try {
+    const int hours = std::stoi(hhmmss.substr(0, 2));
+    const int minutes = std::stoi(hhmmss.substr(2, 2));
+    const double seconds = std::stod(hhmmss.substr(4));
+    out_s = hours * 3600.0 + minutes * 60.0 + seconds;
+    return true;
+  } catch (const std::exception &) {
+    return false;
+  }
+}
+
+// Empty field -> NaN (not reported). False only when the text is not a number.
+inline bool parse_optional_double(const std::string &field, double &out) {
+  if (field.empty()) {
+    out = std::nan("");
+    return true;
+  }
+  try {
+    out = std::stod(field);
+    return true;
+  } catch (const std::exception &) {
+    return false;
+  }
+}
+
+// Sentences of one receiver epoch carry the same UTC time, printed with
+// different decimals (GGA "184553.00", PQXFI "184553.0").
+inline bool same_epoch(double a_utc_s, double b_utc_s) {
+  return !std::isnan(a_utc_s) && !std::isnan(b_utc_s) && std::abs(a_utc_s - b_utc_s) < 0.01;
+}
+
 // XOR of all chars between '$' and '*' must equal the two hex digits after
 // '*'. True when no '*' is present at all (some receivers omit it).
 inline bool nmea_checksum_ok(const std::string &line) {
@@ -74,14 +114,20 @@ inline bool nmea_checksum_ok(const std::string &line) {
 
 // ------------------------------- Parsing -------------------------------
 
+constexpr double kKnotsToMps = 1852.0 / 3600.0;
+
 struct Rmc {
   bool valid = false;
+  double utc_s = std::nan("");
   double lat = std::nan("");
   double lon = std::nan("");
+  double speed_mps = std::nan("");   // speed over ground
+  double course_deg = std::nan("");  // course over ground, clockwise from true north; empty when nearly stationary
 };
 
 struct Gga {
   bool have = false;
+  double utc_s = std::nan("");
   int fixq = 0;
   int nsat = 0;
   double hdop = 0.0;
@@ -97,6 +143,13 @@ inline Rmc parseRMC(const std::string &line) {
   if (p[2] != "A") return r;  // not valid
   if (!ddmm_to_deg(p[3], p[4].empty() ? 'N' : p[4][0], r.lat)) return r;
   if (!ddmm_to_deg(p[5], p[6].empty() ? 'E' : p[6][0], r.lon)) return r;
+  if (p.size() > 8) {
+    double speed_kn = std::nan("");
+    if (!parse_optional_double(p[7], speed_kn)) return r;
+    if (!parse_optional_double(p[8], r.course_deg)) return r;
+    r.speed_mps = speed_kn * kKnotsToMps;
+  }
+  parse_utc_seconds(p[1], r.utc_s);
   r.valid = true;
   return r;
 }
@@ -115,8 +168,34 @@ inline Gga parseGGA(const std::string &line) {
   } catch (const std::exception &) {
     return Gga{};  // malformed field -- return a fresh (have=false) struct
   }
+  parse_utc_seconds(p[1], g.utc_s);
   g.have = true;
   return g;
+}
+
+// Qualcomm proprietary fix uncertainty, sent by the SIM7600 every epoch. The
+// confidence level of the values is not documented by SIMCom.
+struct Pqxfi {
+  bool have = false;
+  double utc_s = std::nan("");
+  double horizontal_m = std::nan("");
+  double vertical_m = std::nan("");
+  double velocity_mps = std::nan("");
+};
+
+inline Pqxfi parsePQXFI(const std::string &line) {
+  Pqxfi q;
+  if (line.compare(0, 6, "$PQXFI") != 0) return q;
+  auto p = split(line.substr(0, line.find('*')), ',');
+  if (p.size() < 10) return q;
+  // $PQXFI,1:time,2:lat,3:N/S,4:lon,5:E/W,6:alt,7:horizontal unc (m),8:vertical unc (m),9:velocity unc (m/s)
+  Pqxfi parsed;
+  if (!parse_optional_double(p[7], parsed.horizontal_m)) return q;
+  if (!parse_optional_double(p[8], parsed.vertical_m)) return q;
+  if (!parse_optional_double(p[9], parsed.velocity_mps)) return q;
+  parse_utc_seconds(p[1], parsed.utc_s);
+  parsed.have = true;
+  return parsed;
 }
 
 // ------------------------------ Geodetics ------------------------------

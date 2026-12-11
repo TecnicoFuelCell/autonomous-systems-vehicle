@@ -3,6 +3,7 @@
 #include <sensor_msgs/msg/nav_sat_fix.hpp>
 #include <sensor_msgs/msg/nav_sat_status.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
+#include <geometry_msgs/msg/twist_with_covariance_stamped.hpp>
 
 #include <gps_pub/nmea.hpp>
 
@@ -20,6 +21,11 @@
 namespace codec = gps_pub::codec;
 
 namespace {
+// Keeps the velocity covariance positive when the receiver reports 0.0 m/s uncertainty.
+constexpr double kMinVelocitySigma = 0.01;
+// Velocity components the receiver does not measure (vertical, angular).
+constexpr double kUnmeasuredVariance = 1e6;
+
 // Returns ROS time; if use_sim_time is true but no /clock has arrived yet
 // (e.g. bag without /clock), falls back to wall time so stamps stay non-zero.
 rclcpp::Time safe_now(rclcpp::Node* n) {
@@ -71,12 +77,22 @@ public:
     origin_latitude_deg_ = this->declare_parameter<double>("origin_latitude", 0.0);
     origin_longitude_deg_ = this->declare_parameter<double>("origin_longitude", 0.0);
     origin_altitude_m_ = this->declare_parameter<double>("origin_altitude", 0.0);
+    pqxfi_sigmas_ = this->declare_parameter<double>("pqxfi_sigmas", 1.0);
+    default_velocity_sigma_ = this->declare_parameter<double>("default_velocity_sigma", 0.2);
     const std::string fix_topic = this->declare_parameter<std::string>("gps_fix_topic", "/gps/fix");
+    const std::string velocity_topic = this->declare_parameter<std::string>("gps_velocity_topic", "/gps/vel");
     const std::string pose_topic = this->declare_parameter<std::string>("gps_pose_topic", "/gps_pose");
+
+    if (pqxfi_sigmas_ <= 0.0) {
+      RCLCPP_WARN(get_logger(), "pqxfi_sigmas must be positive (got %.3f); using 1.0", pqxfi_sigmas_);
+      pqxfi_sigmas_ = 1.0;
+    }
 
     // pubs (TODO: review to just keep 1?)
     // topic with important stuff (latitude, longitude)
     fix_pub_  = this->create_publisher<sensor_msgs::msg::NavSatFix>(fix_topic, 10);
+    // Antenna velocity over ground in ENU axes: linear.x = east, linear.y = north (m/s).
+    velocity_pub_ = this->create_publisher<geometry_msgs::msg::TwistWithCovarianceStamped>(velocity_topic, 10);
     if (pub_pose_) pose_pub_ = this->create_publisher<geometry_msgs::msg::PoseStamped>(pose_topic, 10);
 
     if (!use_first_fix_as_origin_) {
@@ -201,14 +217,16 @@ private:
 
     auto now = safe_now(this);
 
-    // Parse
-    if (raw.size() >= 6) {
+    // Parse. The receiver sends GGA and PQXFI before RMC in each epoch, so RMC publishes.
+    if (raw.compare(0, 6, "$PQXFI") == 0) {
+      last_pqxfi_ = codec::parsePQXFI(raw);
+    } else if (raw.size() >= 6) {
       auto typ = raw.substr(3, 3);
       if (typ == "GGA") {
         last_gga_ = codec::parseGGA(raw);
       } else if (typ == "RMC") {
         auto rmc = codec::parseRMC(raw);
-        if (rmc.valid) publishFix(now, rmc, last_gga_);
+        if (rmc.valid) publishFix(now, rmc);
       }
     }
   }
@@ -258,20 +276,37 @@ private:
     }
   }
 
-  void publishFix(const rclcpp::Time &stamp, const codec::Rmc &rmc, const codec::Gga &gga) {
-    // GGA fix quality: 0=invalid,1=GPS,2=DGPS,4=RTK Fixed,5=RTK Float...
-    int q = gga.fixq;
-    uint8_t status = (q >= 1) ? sensor_msgs::msg::NavSatStatus::STATUS_FIX
-                              : sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
+  void publishFix(const rclcpp::Time &stamp, const codec::Rmc &rmc) {
+    const codec::Gga &gga = last_gga_;
+    const codec::Pqxfi &pqxfi = last_pqxfi_;
+    const bool have_gga = gga.have && codec::same_epoch(gga.utc_s, rmc.utc_s);
+    const bool have_pqxfi = pqxfi.have && codec::same_epoch(pqxfi.utc_s, rmc.utc_s);
+    if (!have_gga) {
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 10000,
+                           "No GGA with the time of this RMC; publishing without fix quality and altitude");
+    }
 
-    double altitude = std::isnan(gga.alt_m) ? 0.0 : gga.alt_m;
+    // GGA fix quality: 0=invalid,1=GPS,2=DGPS,4=RTK Fixed,5=RTK Float... RMC status A already means a valid fix.
+    const bool fix = !have_gga || gga.fixq >= 1;
+    uint8_t status = fix ? sensor_msgs::msg::NavSatStatus::STATUS_FIX
+                         : sensor_msgs::msg::NavSatStatus::STATUS_NO_FIX;
 
-    // Covariance from HDOP (rough, optional)
+    double altitude = (have_gga && !std::isnan(gga.alt_m)) ? gga.alt_m : 0.0;
+
+    // Covariance from the receiver's own uncertainty (PQXFI), else from HDOP (rough)
+    double sigma_h = std::nan("");
+    double sigma_v = std::nan("");
+    if (have_pqxfi && pqxfi.horizontal_m > 0.0) {
+      sigma_h = pqxfi.horizontal_m / pqxfi_sigmas_;
+      sigma_v = (pqxfi.vertical_m > 0.0) ? pqxfi.vertical_m / pqxfi_sigmas_ : sigma_h * 2.0;
+    } else if (have_gga && gga.hdop > 0.0) {
+      sigma_h = gga.hdop * 5.0;      // ~5 m per 1 HDOP (conservative)
+      sigma_v = sigma_h * 2.0;
+    }
+
     std::array<double, 9> covariance{};
     uint8_t covariance_type = sensor_msgs::msg::NavSatFix::COVARIANCE_TYPE_UNKNOWN;
-    if (gga.hdop > 0.0) {
-      double sigma_h = gga.hdop * 5.0;      // ~5 m per 1 HDOP (conservative)
-      double sigma_v = sigma_h * 2.0;
+    if (!std::isnan(sigma_h)) {
       covariance = {
         sigma_h*sigma_h, 0, 0,
         0, sigma_h*sigma_h, 0,
@@ -281,6 +316,38 @@ private:
     }
 
     publishAll(stamp, rmc.lat, rmc.lon, altitude, status, covariance, covariance_type);
+
+    if (std::isnan(rmc.speed_mps)) return;
+    double sigma = (have_pqxfi && pqxfi.velocity_mps > 0.0) ? pqxfi.velocity_mps / pqxfi_sigmas_
+                                                            : default_velocity_sigma_;
+    sigma = std::max(sigma, kMinVelocitySigma);
+    double variance = sigma * sigma;
+    double east = 0.0;
+    double north = 0.0;
+    if (!std::isnan(rmc.course_deg)) {
+      const double course = codec::deg2rad(rmc.course_deg);
+      east = rmc.speed_mps * std::sin(course);
+      north = rmc.speed_mps * std::cos(course);
+    } else {
+      // No course: the direction is unknown, so the reported speed goes into the variance.
+      variance += rmc.speed_mps * rmc.speed_mps;
+    }
+    publishVelocity(stamp, east, north, variance);
+  }
+
+  void publishVelocity(const rclcpp::Time &stamp, double east, double north, double variance) {
+    geometry_msgs::msg::TwistWithCovarianceStamped velocity;
+    velocity.header.stamp = stamp;
+    velocity.header.frame_id = frame_id_;
+    velocity.twist.twist.linear.x = east;
+    velocity.twist.twist.linear.y = north;
+    velocity.twist.covariance[0] = variance;
+    velocity.twist.covariance[7] = variance;
+    velocity.twist.covariance[14] = kUnmeasuredVariance;
+    velocity.twist.covariance[21] = kUnmeasuredVariance;
+    velocity.twist.covariance[28] = kUnmeasuredVariance;
+    velocity.twist.covariance[35] = kUnmeasuredVariance;
+    velocity_pub_->publish(velocity);
   }
 
   void publishSyntheticFix() {
@@ -294,11 +361,14 @@ private:
       0.0, 0.0, 4.0
     };
 
-    publishAll(safe_now(this),
+    const rclcpp::Time stamp = safe_now(this);
+    publishAll(stamp,
                origin_latitude_deg_, origin_longitude_deg_, origin_altitude_m_,
                sensor_msgs::msg::NavSatStatus::STATUS_FIX,
                covariance,
                sensor_msgs::msg::NavSatFix::COVARIANCE_TYPE_APPROXIMATED);
+    const double sigma = std::max(default_velocity_sigma_, kMinVelocitySigma);
+    publishVelocity(stamp, 0.0, 0.0, sigma * sigma);
   }
 
   // Members
@@ -313,12 +383,16 @@ private:
   double origin_latitude_deg_{0.0};
   double origin_longitude_deg_{0.0};
   double origin_altitude_m_{0.0};
+  double pqxfi_sigmas_{1.0};
+  double default_velocity_sigma_{0.2};
   std::string line_buffer_;
 
   codec::Gga last_gga_{};
+  codec::Pqxfi last_pqxfi_{};
 
   rclcpp::TimerBase::SharedPtr timer_;
   rclcpp::Publisher<sensor_msgs::msg::NavSatFix>::SharedPtr fix_pub_;
+  rclcpp::Publisher<geometry_msgs::msg::TwistWithCovarianceStamped>::SharedPtr velocity_pub_;
   rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr pose_pub_;
 };
 
