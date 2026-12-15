@@ -120,11 +120,15 @@ void loop() {
       );
       Serial.print("flag1: ");
       Serial.println(flag1);
+
+      // Same line format as CANToPC, so the Jetson can read this board over USB if CAN fails.
+      Serial.printf("ACC:%d,%d,%d\n", acc_x, acc_y, acc_z);
     }
 
-    int16_t gyro_x = icm20600.getGyroscopeX();
-    int16_t gyro_y = icm20600.getGyroscopeY();
-    int16_t gyro_z = icm20600.getGyroscopeZ();
+    // Raw counts (16.4 LSB/dps at the default +-2000 dps range); getGyroscopeX() truncates to whole dps.
+    int16_t gyro_x = icm20600.getRawGyroscopeX();
+    int16_t gyro_y = icm20600.getRawGyroscopeY();
+    int16_t gyro_z = icm20600.getRawGyroscopeZ();
 
     // Leituras do Magnetómetro
     int32_t mag_x_32, mag_y_32, mag_z_32;
@@ -176,20 +180,7 @@ void loop() {
 
     Serial.printf("Mag CAN ID: %d\n", imu_mag_message_instance.CAN_ID);
 
-    // Debug local
-    Serial.print("ACC: ");
-    Serial.print(acc_x); Serial.print(" ");
-    Serial.print(acc_y); Serial.print(" ");
-    Serial.print(acc_z);
-
-    Serial.print(" | GYRO: ");
-    Serial.print(gyro_x); Serial.print(" ");
-    Serial.print(gyro_y); Serial.print(" ");
-    Serial.print(gyro_z);
-
-    Serial.print(" | MAG: ");
-    Serial.print(mag_x); Serial.print(" ");
-    Serial.print(mag_y); Serial.print(" ");
-    Serial.println(mag_z);
+    Serial.printf("GYRO:%d,%d,%d\n", gyro_x, gyro_y, gyro_z);
+    Serial.printf("MAG:%d,%d,%d\n", mag_x, mag_y, mag_z);
   }
 }

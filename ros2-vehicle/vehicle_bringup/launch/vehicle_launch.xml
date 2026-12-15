@@ -37,6 +37,11 @@
             <extra_arg name="use_intra_process_comms" value="true"/>
         </composable_node>
 
+        <composable_node pkg="imu_pub" plugin="imu_pub::ImuUsbNode" name="imu_usb_node">
+            <param from="$(var vehicle_params)"/>
+            <extra_arg name="use_intra_process_comms" value="true"/>
+        </composable_node>
+
         <composable_node pkg="mag_pub" plugin="mag_pub::MagNode" name="mag_node">
             <param from="$(var vehicle_params)"/>
             <extra_arg name="use_intra_process_comms" value="true"/>

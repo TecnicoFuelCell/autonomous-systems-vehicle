@@ -133,11 +133,12 @@ void ImuNode::process_gyro(const std_msgs::msg::String::ConstSharedPtr msg) {
     std::vector<std::string> parts = split(msg->data, ',');
     if (parts.size() >= 3) {
         try {
-            constexpr float DEG_TO_RAD = 0.01745329251f;
+            // IMU firmware sends raw ICM-20600 counts; 16.4 LSB/dps matches its +-2000 dps range.
+            constexpr float COUNTS_TO_RAD_S = 0.01745329251f / 16.4f;
 
-            current_imu_msg_.angular_velocity.x = std::stof(parts[0]) * DEG_TO_RAD;
-            current_imu_msg_.angular_velocity.y = std::stof(parts[1]) * DEG_TO_RAD;
-            current_imu_msg_.angular_velocity.z = std::stof(parts[2]) * DEG_TO_RAD;
+            current_imu_msg_.angular_velocity.x = std::stof(parts[0]) * COUNTS_TO_RAD_S;
+            current_imu_msg_.angular_velocity.y = std::stof(parts[1]) * COUNTS_TO_RAD_S;
+            current_imu_msg_.angular_velocity.z = std::stof(parts[2]) * COUNTS_TO_RAD_S;
 
             if (std::abs(current_imu_msg_.angular_velocity.x) < 1e-5 &&
                 std::abs(current_imu_msg_.angular_velocity.y) < 1e-5 &&
