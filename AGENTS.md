@@ -63,6 +63,7 @@ Inside the onboard container, ROS 2 nodes in this repo:
 
 1. Read UART from CANToPC and fan out raw lines (e.g. `/vehicle_internal/serial/*`).
 2. Decode into typed sensor topics for the data I/O interface / core stack. Steps 1 and 2 (`uart_reader` plus the `deadman_pub`, `vesc_pub`, `dir_pub`, `imu_pub`, `mag_pub` decoders) are **ROS 2 components** (`rclcpp_components`) loaded into one container process (`serial_container`) with intra-process communication; a crash in one of them stops all of them. New decoders of `uart_reader` lines should follow the same pattern.
+   - **IMU USB backup:** with `imu_source: "usb"` (`imu_usb_node` section of `vehicle_params.yaml`), `imu_pub`'s `imu_usb_node` reads the IMU ESP32 directly over USB (`imu_device_path`) and publishes the same `ACC:`/`GYRO:`/`MAG:` payloads on the same serial topics as `uart_reader`. Only use it when the IMU's CAN path is down, otherwise both sources publish. `GYRO` values are raw ICM-20600 counts (16.4 LSB/dps), converted to rad/s in `imu_node`.
 3. Subscribe to motion commands (teleop on `/vehicle_internal/joystick/commands`, autonomy on `/mpc` from the core MPC; joystick input overrides the MPC) and write UART to PCToCAN.
 
 Autonomy logic talks **ROS 2**, not CAN directly.
@@ -129,6 +130,7 @@ Runtime parameters live in `vehicle_bringup/config/vehicle_params.yaml` (calibra
 - **Files and devices** shared between nodes follow the same rule as **`<thing>_path`** (e.g. `camera_device_path`, `magnetometer_coefficients_path`).
 - **Define once:** each `_topic` and `_path` key is defined exactly once, in the `/**` section, with a short `# publisher -> subscribers` comment. Never repeat it in a node section. Calibration-only topics go in the `/**` section of `calibration_params.yaml`.
 - **Node sections** hold only the parameters specific to that node (rates, thresholds, feature switches).
+- **No configuration in launch files:** settings and switches (e.g. which data source to use) are parameters in the YAML config, not launch `<arg>`s, so all configuration lives in one place. Launch arguments are only for what a parameter cannot do: choosing the parameter file itself and log levels of executables we do not own. A node that may be switched off reads its switch parameter and stays idle, instead of being skipped by a launch condition.
 - **Log level:** every node must have a way to configure its log level. Nodes in this repo declare a `log_level` parameter (`debug`, `info`, `warn`, `error`, `fatal`) and apply it to their logger at startup; new nodes must do the same. The default lives in `/**`, and a node section may override it (the one exception to the define-once rule). Executables we do not own (e.g. `joy_node`, the component container) get their level from the launch file with `--ros-args --log-level <logger>:=<level>`.
 - Every launch that starts a node must pass it `vehicle_params.yaml`, otherwise it silently falls back to code defaults.
 

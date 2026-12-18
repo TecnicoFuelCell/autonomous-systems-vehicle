@@ -3,7 +3,7 @@
 <package format="3">
   <name>imu_pub</name>
   <version>0.0.1</version>
-  <description>ROS 2 C++ package to parse accelerometer and gyroscope lines over UART and publish IMU data</description>
+  <description>ROS 2 C++ package to parse accelerometer and gyroscope lines over UART (CANToPC or the IMU ESP32 over USB) and publish IMU data</description>
   <maintainer email="user@todo.todo">User</maintainer>
   <license>Apache-2.0</license>
 

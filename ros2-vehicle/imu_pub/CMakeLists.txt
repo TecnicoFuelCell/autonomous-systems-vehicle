@@ -14,6 +14,7 @@ find_package(geometry_msgs REQUIRED)
 
 add_library(imu_component SHARED
   src/imu_node.cpp
+  src/imu_usb_node.cpp
 )
 
 target_include_directories(imu_component PUBLIC
@@ -33,6 +34,12 @@ ament_target_dependencies(imu_component
 rclcpp_components_register_node(imu_component
   PLUGIN "imu_pub::ImuNode"
   EXECUTABLE imu_node
+)
+
+# USB backup reader for the IMU ESP32 (used when the CAN path fails).
+rclcpp_components_register_node(imu_component
+  PLUGIN "imu_pub::ImuUsbNode"
+  EXECUTABLE imu_usb_node
 )
 
 install(TARGETS imu_component
