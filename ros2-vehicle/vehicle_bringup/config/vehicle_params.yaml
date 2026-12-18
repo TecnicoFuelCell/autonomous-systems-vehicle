@@ -39,7 +39,7 @@
       - "/dev/v4l/by-id/usb-Elgato_Elgato_Facecam_MK.2__USB2__A6HTB52822IIIY-video-index0"
 
     gps_device_path: "/dev/ttyUSB1"
-    imu_device_path: "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_98:3D:AE:AC:6F:5C-if00"  # IMU ESP32 over USB -> imu_usb_node (only with imu_source: "usb")
+    imu_device_path: "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_98:3D:AE:AC:6F:5C-if00"    # imu_device_path: "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_98:3D:AE:AC:6F:5C-if0"  # IMU ESP32 over USB -> imu_usb_node (only with imu_source: "usb")
     camera_intrinsics_path: "calibration/camera_intrinsics.json"  # calibrate_intrinsics -> webcam_publisher, calibrate_extrinsics
     camera_extrinsics_path: "calibration/camera_extrinsics.json"  # calibrate_extrinsics -> webcam_publisher
     magnetometer_coefficients_path: "calibration/magnetometer_coefficients.json"  # calibrate_magnetometer -> mag_node
@@ -86,7 +86,7 @@ mag_node:
 
 imu_usb_node:
   ros__parameters:
-    imu_source: "can"  # "can": IMU via CANToPC; "usb": IMU ESP32 plugged into the Jetson
+    imu_source: "usb"  # "can": IMU via CANToPC; "usb": IMU ESP32 plugged into the Jetson
 
 gps_node:
   ros__parameters:
