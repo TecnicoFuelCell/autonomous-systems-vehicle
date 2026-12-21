@@ -18,24 +18,10 @@ AK09918 ak09918; // Instância do magnetómetro
 
 MCP_CAN CAN(PIN_CS);
 
-// Inicializa Janela do Acelerómetro fora do loop - menos overhead por iteração
-int16_t acc_x_window[10];
-int16_t acc_y_window[10];
-int16_t acc_z_window[10];
-unsigned int acc_window_counter = 0;
-
 unsigned char buf[8] = {0};
 unsigned long lastCanSend = 0;
 CanDiagnosticsState canDiag(1000);
 
-int compare(const void* a, const void* b) {
-    return (*(int*)a - *(int*)b);
-}
-
-int16_t sort_and_get_median(int16_t* array, int array_size){
-  qsort(array, array_size, sizeof(int16_t), compare);
-  return (array[4]+array[5])/2 ;
-}
 
 void setup() {
   Serial.begin(115200);
@@ -85,50 +71,32 @@ void loop() {
     lastCanSend = nowMs;
 
     // Leituras da IMU 6-DoF
-    // Leituras da IMU 6-DoF
     int16_t acc_x = icm20600.getAccelerationX();
     int16_t acc_y = icm20600.getAccelerationY();
     int16_t acc_z = icm20600.getAccelerationZ();
 
-    if (acc_window_counter <= 9){
-      acc_x_window[acc_window_counter] = acc_x;
-      acc_y_window[acc_window_counter] = acc_y;
-      acc_z_window[acc_window_counter] = acc_z;
-      acc_window_counter ++;
-    }
-    else{
-      acc_window_counter = 0;
-      acc_x = sort_and_get_median(acc_x_window, 10);
-      acc_y = sort_and_get_median(acc_y_window, 10);
-      acc_z = sort_and_get_median(acc_z_window, 10);
+    /* ================= ACC MESSAGE ================= */
+    buf[0] = acc_x & 0xFF;
+    buf[1] = (acc_x >> 8) & 0xFF;
+    buf[2] = acc_y & 0xFF;
+    buf[3] = (acc_y >> 8) & 0xFF;
+    buf[4] = acc_z & 0xFF;
+    buf[5] = (acc_z >> 8) & 0xFF;
+    buf[6] = 0;
+    buf[7] = 0;
 
-      /* ================= ACC MESSAGE ================= */
-      buf[0] = acc_x & 0xFF;
-      buf[1] = (acc_x >> 8) & 0xFF;
-      buf[2] = acc_y & 0xFF;
-      buf[3] = (acc_y >> 8) & 0xFF;
-      buf[4] = acc_z & 0xFF;
-      buf[5] = (acc_z >> 8) & 0xFF;
-      buf[6] = 0;
-      buf[7] = 0;
-
-      byte flag1 = CAN.sendMsgBuf(
-          imu_acc_message_instance.CAN_ID,
-          0,
-          imu_acc_message_instance.dlc,
-          buf
-      );
-      Serial.print("flag1: ");
-      Serial.println(flag1);
-
-      // Same line format as CANToPC, so the Jetson can read this board over USB if CAN fails.
-      Serial.printf("ACC:%d,%d,%d\n", acc_x, acc_y, acc_z);
-    }
-
-    // Raw counts (16.4 LSB/dps at the default +-2000 dps range); getGyroscopeX() truncates to whole dps.
-    int16_t gyro_x = icm20600.getRawGyroscopeX();
-    int16_t gyro_y = icm20600.getRawGyroscopeY();
-    int16_t gyro_z = icm20600.getRawGyroscopeZ();
+    byte flag1 = CAN.sendMsgBuf(
+        imu_acc_message_instance.CAN_ID,
+        0,
+        imu_acc_message_instance.dlc,
+        buf
+    );
+    Serial.print("flag1: ");
+    Serial.println(flag1);
+  
+    int16_t gyro_x = icm20600.getGyroscopeX();
+    int16_t gyro_y = icm20600.getGyroscopeY();
+    int16_t gyro_z = icm20600.getGyroscopeZ();
 
     // Leituras do Magnetómetro
     int32_t mag_x_32, mag_y_32, mag_z_32;

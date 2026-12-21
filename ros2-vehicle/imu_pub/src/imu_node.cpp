@@ -94,9 +94,9 @@ void ImuNode::process_acc(const std_msgs::msg::String::ConstSharedPtr msg) {
     std::vector<std::string> parts = split(msg->data, ',');
     if (parts.size() >= 3) {
         try {
-            current_imu_msg_.linear_acceleration.x = std::stof(parts[1]) * 0.00980665f;
-            current_imu_msg_.linear_acceleration.y = std::stof(parts[2]) * 0.00980665f;
-            current_imu_msg_.linear_acceleration.z = std::stof(parts[0]) * 0.00980665f;
+            current_imu_msg_.linear_acceleration.x = std::stof(parts[0]) * 0.00980665f;
+            current_imu_msg_.linear_acceleration.y = std::stof(parts[1]) * 0.00980665f;
+            current_imu_msg_.linear_acceleration.z = std::stof(parts[2]) * 0.00980665f;
 
             if (std::abs(current_imu_msg_.linear_acceleration.x) < 1e-5 &&
                 std::abs(current_imu_msg_.linear_acceleration.y) < 1e-5 &&
