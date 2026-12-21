@@ -306,7 +306,7 @@ typedef struct cur_dir_msg {
 
 static cur_dir_msg cur_dir_msg_instance = {
     .CAN_ID = 99,
-    .name = "mensagem do PC para o motor de direcao",
+    .name = "mensagem do motor de direcao para o PC",
     .dlc = 8,
     .time_stamp = {
         .name = "message timestamp",
@@ -315,7 +315,7 @@ static cur_dir_msg cur_dir_msg_instance = {
         .scale = 1,
         .offset = 0.0,
         .unit = "ms",
-        .comment = "Timestamp of the message",
+        .comment = "Timestamp of the message - timestamp not used",
         .min_value = 0,
         .max_value = 65536,
         .type = "unsigned",
@@ -382,7 +382,7 @@ typedef struct dir_msg {
 
 static dir_msg dir_msg_instance = {
     .CAN_ID = 100,
-    .name = "mensagem do motor de direcao para o PC",
+    .name = "mensagem do PC para o motor de direcao",
     .dlc = 8,
     .time_stamp = {
         .name = "message timestamp",
@@ -487,75 +487,47 @@ typedef struct imu_acc_message {
 
 static imu_acc_message imu_acc_message_instance = {
     .CAN_ID = 5,
-    .name = "imu_message",
+    .name = "imu_acc_message",
     .dlc = 8,
-    .roll = {
-        .name = "roll",
+    .accel_x = {
+        .name = "accel_x",
         .start = 0,
         .length = 16,
-        .scale = 0.01,
+        .scale = 1.0,
         .offset = 0.0,
-        .unit = "deg",
-        .comment = "IMU roll angle",
-        .min_value = -180.0,
-        .max_value = 180.0,
+        .unit = "mg",
+        .comment = "IMU acceleration X in mg",
+        .min_value = -16000.0,
+        .max_value = 16000.0,
         .type = "signed",
         .byte_order = "little_endian",
     },
-    .pitch = {
-        .name = "pitch",
+    .accel_y = {
+        .name = "accel_y",
         .start = 16,
         .length = 16,
-        .scale = 0.01,
+        .scale = 1.0,
         .offset = 0.0,
-        .unit = "deg",
-        .comment = "IMU pitch angle",
-        .min_value = -180.0,
-        .max_value = 180.0,
+        .unit = "mg",
+        .comment = "IMU acceleration Y in mg",
+        .min_value = -16000.0,
+        .max_value = 16000.0,
         .type = "signed",
         .byte_order = "little_endian",
     },
-    .yaw = {
-        .name = "yaw",
+    .accel_z = {
+        .name = "accel_z",
         .start = 32,
         .length = 16,
-        .scale = 0.01,
+        .scale = 1.0,
         .offset = 0.0,
-        .unit = "deg",
-        .comment = "IMU yaw angle",
-        .min_value = -180.0,
-        .max_value = 180.0,
+        .unit = "mg",
+        .comment = "IMU acceleration Z in mg",
+        .min_value = -16000.0,
+        .max_value = 16000.0,
         .type = "signed",
         .byte_order = "little_endian",
     },
-    .status = {
-        .name = "status",
-        .start = 48,
-        .length = 8,
-        .scale = 1,
-        .offset = 0.0,
-        .unit = "",
-        .comment = "IMU status flags",
-        .min_value = 0,
-        .max_value = 255,
-        .type = "unsigned",
-        .byte_order = "little_endian",
-    },
-    .counter = {
-        .name = "counter",
-        .start = 56,
-        .length = 8,
-        .scale = 1,
-        .offset = 0.0,
-        .unit = "",
-        .comment = "Frame counter",
-        .min_value = 0,
-        .max_value = 255,
-        .type = "unsigned",
-        .byte_order = "little_endian",
-    },
-};
-
 // imu_mod Module
 typedef struct imu_mag_message {
     uint8_t CAN_ID; // 11-bit CAN ID for this message
