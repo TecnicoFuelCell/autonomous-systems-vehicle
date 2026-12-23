@@ -93,10 +93,11 @@ void loop() {
     );
     Serial.print("flag1: ");
     Serial.println(flag1);
-  
-    int16_t gyro_x = icm20600.getGyroscopeX();
-    int16_t gyro_y = icm20600.getGyroscopeY();
-    int16_t gyro_z = icm20600.getGyroscopeZ();
+    Serial.printf("ACC:%d,%d,%d\n", acc_x, acc_y, acc_z);
+
+    int16_t gyro_x = icm20600.getRawGyroscopeX();
+    int16_t gyro_y = icm20600.getRawGyroscopeY();
+    int16_t gyro_z = icm20600.getRawGyroscopeZ();
 
     // Leituras do Magnetómetro
     int32_t mag_x_32, mag_y_32, mag_z_32;

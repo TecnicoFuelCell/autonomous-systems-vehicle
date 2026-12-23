@@ -71,6 +71,7 @@ public:
     origin_latitude_deg_ = this->declare_parameter<double>("origin_latitude", 0.0);
     origin_longitude_deg_ = this->declare_parameter<double>("origin_longitude", 0.0);
     origin_altitude_m_ = this->declare_parameter<double>("origin_altitude", 0.0);
+    uere = this->declare_parameter<double>("uere", 2.2);
     const std::string fix_topic = this->declare_parameter<std::string>("gps_fix_topic", "/gps/fix");
     const std::string pose_topic = this->declare_parameter<std::string>("gps_pose_topic", "/gps_pose");
 
@@ -270,7 +271,7 @@ private:
     std::array<double, 9> covariance{};
     uint8_t covariance_type = sensor_msgs::msg::NavSatFix::COVARIANCE_TYPE_UNKNOWN;
     if (gga.hdop > 0.0) {
-      double sigma_h = gga.hdop * 5.0;      // ~5 m per 1 HDOP (conservative)
+      double sigma_h = gga.hdop * uere;
       double sigma_v = sigma_h * 2.0;
       covariance = {
         sigma_h*sigma_h, 0, 0,
@@ -313,6 +314,7 @@ private:
   double origin_latitude_deg_{0.0};
   double origin_longitude_deg_{0.0};
   double origin_altitude_m_{0.0};
+  double uere{2.2};
   std::string line_buffer_;
 
   codec::Gga last_gga_{};

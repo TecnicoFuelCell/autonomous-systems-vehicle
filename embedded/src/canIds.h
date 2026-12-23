@@ -429,7 +429,7 @@ typedef struct imu_acc_message {
         float max_value;
         char* type;
         char* byte_order;
-    } roll;
+    } accel_x;
     struct {
         char* name;
         uint8_t start;
@@ -442,7 +442,7 @@ typedef struct imu_acc_message {
         float max_value;
         char* type;
         char* byte_order;
-    } pitch;
+    } accel_y;
     struct {
         char* name;
         uint8_t start;
@@ -455,33 +455,7 @@ typedef struct imu_acc_message {
         float max_value;
         char* type;
         char* byte_order;
-    } yaw;
-    struct {
-        char* name;
-        uint8_t start;
-        uint8_t length;
-        uint8_t scale;
-        float offset;
-        char* unit;
-        char* comment;
-        uint8_t min_value;
-        uint8_t max_value;
-        char* type;
-        char* byte_order;
-    } status;
-    struct {
-        char* name;
-        uint8_t start;
-        uint8_t length;
-        uint8_t scale;
-        float offset;
-        char* unit;
-        char* comment;
-        uint8_t min_value;
-        uint8_t max_value;
-        char* type;
-        char* byte_order;
-    } counter;
+    } accel_z;
 } imu_acc_message;
 
 
@@ -528,6 +502,8 @@ static imu_acc_message imu_acc_message_instance = {
         .type = "signed",
         .byte_order = "little_endian",
     },
+};
+
 // imu_mod Module
 typedef struct imu_mag_message {
     uint8_t CAN_ID; // 11-bit CAN ID for this message

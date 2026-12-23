@@ -94,6 +94,7 @@ gps_node:
     origin_latitude: 38.7366804
     origin_longitude: -9.300988216666667
     origin_altitude: 0.0
+    uere: 2.2           
     synthetic_mode: false
 
 # Utility nodes parameters
