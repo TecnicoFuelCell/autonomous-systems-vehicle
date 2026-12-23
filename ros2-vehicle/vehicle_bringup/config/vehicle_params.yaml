@@ -18,6 +18,7 @@
     imu_topic: "/imu_data"           # imu_node
     mag_topic: "/mag_data"           # mag_node
     gps_fix_topic: "/gps/fix"        # gps_node
+    gps_velocity_topic: "/gps/vel"   # gps_node
     gps_pose_topic: "/gps_pose"      # gps_node
     deadman_topic: "/deadman/alive"  # deadman_node
 
@@ -38,7 +39,7 @@
       - "/dev/v4l/by-id/usb-Elgato_Elgato_Facecam_MK.2_A6HTB52822IIIY-video-index0"
       - "/dev/v4l/by-id/usb-Elgato_Elgato_Facecam_MK.2__USB2__A6HTB52822IIIY-video-index0"
 
-    gps_device_path: "/dev/ttyUSB1"
+    gps_device_path: "/dev/serial/by-id/usb-SimTech__Incorporated_SimTech__Incorporated_0123456789ABCDEF-if01-port0"
     imu_device_path: "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_98:3D:AE:AC:6F:5C-if00"    # imu_device_path: "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_98:3D:AE:AC:6F:5C-if0"  # IMU ESP32 over USB -> imu_usb_node (only with imu_source: "usb")
     camera_intrinsics_path: "calibration/camera_intrinsics.json"  # calibrate_intrinsics -> webcam_publisher, calibrate_extrinsics
     camera_extrinsics_path: "calibration/camera_extrinsics.json"  # calibrate_extrinsics -> webcam_publisher
@@ -48,8 +49,8 @@
 webcam_publisher:
   ros__parameters:
     publish_rate: 30.0
-    frame_width: 1280
-    frame_height: 720
+    frame_width: 960
+    frame_height: 540
     camera_fps: 30.0
     pixel_format: "MJPG"
     # Exposure values are in V4L2 units of 100 us (e.g. 3 = 0.3 ms).
@@ -95,6 +96,8 @@ gps_node:
     origin_longitude: -9.300988216666667
     origin_altitude: 0.0
     synthetic_mode: false
+    pqxfi_sigmas: 1.0           # standard deviations one PQXFI uncertainty stands for (1.0 = 1-sigma); to confirm with driving data
+    default_velocity_sigma: 0.2 # m/s, velocity uncertainty when the epoch has no PQXFI
 
 # Utility nodes parameters
 uart_reader:

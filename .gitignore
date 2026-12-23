@@ -48,14 +48,9 @@ env/
 .pio/
 
 # --- Calibration artifacts (generated on the car or bench; not committed) ---
-# Keep the YAML configs under */config/ tracked; outputs live under calibration/.
-calibration/camera_intrinsics.json
-calibration/camera_extrinsics.json
-calibration/magnetometer_coefficients.json
-calibration/odom_model.json
+calibration/*.json
 calibration/*.npz
-calibration/mag_calib.yaml
-calibration/camera_extrinsics.yaml
+calibration/*.yaml
 calibration_data*.npz
 **/calibration_*.npz
 
