@@ -49,8 +49,8 @@
 webcam_publisher:
   ros__parameters:
     publish_rate: 30.0
-    frame_width: 1280
-    frame_height: 720
+    frame_width: 960
+    frame_height: 540
     camera_fps: 30.0
     pixel_format: "MJPG"
     # Exposure values are in V4L2 units of 100 us (e.g. 3 = 0.3 ms).
