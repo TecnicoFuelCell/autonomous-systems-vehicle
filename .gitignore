@@ -47,16 +47,10 @@ env/
 *.map
 .pio/
 
-# --- Calibration artifacts (generated on the car or bench; not committed) ---
-calibration/*.json
-calibration/*.npz
-calibration/*.yaml
-calibration_data*.npz
-**/calibration_*.npz
+# --- Calibration artifacts (generated on the car; not committed) ---
+calibration/
 
 # Chessboard / intrinsic capture videos
-video_calibracao*.mp4
-calibration_elgato_video.mp4
 *.mp4
 *.avi
 
